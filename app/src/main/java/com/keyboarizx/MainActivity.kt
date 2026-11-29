@@ -237,6 +237,30 @@ class MainActivity : Activity() {
         })
         addAction(root, "Kelola Tema Warna") { showThemeManager() }
 
+        section(root, "RIZ TEMA 4 • FURRY PLUSH")
+        root.addView(TextView(this).apply {
+            text = "Tombol plush berbulu pendek, sudut super-rounded, highlight lembut, dan efek cekung saat ditekan."
+            textSize = 13f
+            setTextColor(Color.LTGRAY)
+        })
+        addAction(root, "Terapkan Riz Tema 4 • Furry Plush") {
+            prefs.edit()
+                .putBoolean("furry_plush_theme", true)
+                .putString("selected_keyboard_theme", "Riz Tema 4")
+                .putInt("textColor", Color.rgb(72, 62, 70))
+                .putInt("keyColor", Color.rgb(250, 247, 249))
+                .putInt("backgroundColor", Color.rgb(246, 232, 240))
+                .putInt("shortcutBorderColor", Color.rgb(225, 174, 201))
+                .putInt("characterBorderColor", Color.rgb(190, 211, 239))
+                .putInt("functionBorderColor", Color.rgb(231, 166, 194))
+                .apply()
+            Toast.makeText(this, "Riz Tema 4 • Furry Plush diterapkan", Toast.LENGTH_SHORT).show()
+        }
+        addAction(root, "Kembali ke gaya tombol biasa") {
+            prefs.edit().putBoolean("furry_plush_theme", false).apply()
+            Toast.makeText(this, "Gaya tombol biasa diterapkan", Toast.LENGTH_SHORT).show()
+        }
+
         section(root, "BENTUK TOMBOL")
         root.addView(TextView(this).apply {
             text = "Pilih bentuk tombol. Love, Hexagon, dan Diamond memakai susunan selang-seling."

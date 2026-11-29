@@ -10,6 +10,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.ColorFilter
@@ -112,7 +114,7 @@ class KeyboarizImeService : InputMethodService() {
                 text = label
                 textSize = 13f
                 setTextColor(textColor)
-                background = KeyShapeDrawable(keyColor, keyShape, resources.displayMetrics.density, borderColor = borderColor)
+                background = KeyShapeDrawable(keyColor, keyShape, resources.displayMetrics.density, borderColor = borderColor, plush = prefs.getBoolean("furry_plush_theme", false))
                 typeface = Typeface.DEFAULT_BOLD
                 isAllCaps = false
                 minWidth = 0
@@ -175,7 +177,8 @@ class KeyboarizImeService : InputMethodService() {
                             setTextColor(textColor)
                             background = KeyShapeDrawable(
                                 keyColor, keyShape, resources.displayMetrics.density,
-                                borderColor = characterBorder
+                                borderColor = characterBorder,
+                                plush = prefs.getBoolean("furry_plush_theme", false)
                             )
                             setPadding(dp(3), 0, dp(3), 0)
                             setOnClickListener {
@@ -222,7 +225,8 @@ class KeyboarizImeService : InputMethodService() {
                     setTextColor(if (clipboardPage == page) accentTextColor else textColor)
                     background = KeyShapeDrawable(
                         if (clipboardPage == page) accentColor else keyColor,
-                        keyShape, resources.displayMetrics.density, borderColor = shortcutBorder
+                        keyShape, resources.displayMetrics.density, borderColor = shortcutBorder,
+                        plush = prefs.getBoolean("furry_plush_theme", false)
                     )
                     setOnClickListener {
                         clipboardPage = page
@@ -263,7 +267,7 @@ class KeyboarizImeService : InputMethodService() {
                     textSize = 14f
                     gravity = Gravity.START or Gravity.CENTER_VERTICAL
                     setTextColor(textColor)
-                    background = KeyShapeDrawable(keyColor, keyShape, resources.displayMetrics.density, borderColor = shortcutBorder)
+                    background = KeyShapeDrawable(keyColor, keyShape, resources.displayMetrics.density, borderColor = shortcutBorder, plush = prefs.getBoolean("furry_plush_theme", false))
                     isAllCaps = false
                     minWidth = 0
                     minimumWidth = 0
@@ -506,7 +510,8 @@ class KeyboarizImeService : InputMethodService() {
                         keyShape,
                         resources.displayMetrics.density,
                         invertedLoveRow,
-                        borderColor
+                        borderColor,
+                        plush = prefs.getBoolean("furry_plush_theme", false)
                     )
                     typeface = Typeface.DEFAULT
                     isAllCaps = false
@@ -1024,7 +1029,8 @@ class KeyboarizImeService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(4), dp(4), dp(4), dp(4))
             background = KeyShapeDrawable(
-                keyColor, keyShape, resources.displayMetrics.density,                borderColor = prefs.getInt("characterBorderColor", Color.parseColor("#45B8E8"))
+                keyColor, keyShape, resources.displayMetrics.density,                borderColor = prefs.getInt("characterBorderColor", Color.parseColor("#45B8E8")),
+                plush = prefs.getBoolean("furry_plush_theme", false)
             )
         }
         lateinit var popup: PopupWindow
@@ -1883,10 +1889,22 @@ private class KeyShapeDrawable(
     private val shape: String,
     private val density: Float,
     private val inverted: Boolean = false,
-    private val borderColor: Int? = null
+    private val borderColor: Int? = null,
+    private val plush: Boolean = false
 ) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
+    private var pressed = false
+
+    override fun isStateful(): Boolean = plush
+
+    override fun onStateChange(state: IntArray): Boolean {
+        val next = state.contains(android.R.attr.state_pressed)
+        if (next == pressed) return false
+        pressed = next
+        invalidateSelf()
+        return true
+    }
 
     override fun draw(canvas: Canvas) {
         val b = bounds
@@ -1898,6 +1916,11 @@ private class KeyShapeDrawable(
             b.bottom - inset
         )
         if (rect.width() <= 0f || rect.height() <= 0f) return
+
+        if (plush) {
+            drawPlushKey(canvas)
+            return
+        }
 
         paint.color = fillColor
         paint.style = Paint.Style.FILL
@@ -1965,6 +1988,55 @@ private class KeyShapeDrawable(
             paint.color = color
             val outline = RectF(rect).apply { inset(0.8f * density, 0.8f * density) }
             canvas.drawRoundRect(outline, radius, radius, paint)
+            paint.style = Paint.Style.FILL
+        }
+    }
+
+    private fun drawPlushKey(canvas: Canvas) {
+        val r = RectF(rect)
+        val inset = if (pressed) 2.8f * density else 1.5f * density
+        r.inset(inset, inset)
+        val radius = minOf(r.width(), r.height()) * 0.28f
+        val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (pressed) Color.argb(48, 73, 57, 70) else Color.argb(72, 73, 57, 70)
+        }
+        canvas.drawRoundRect(RectF(r).apply { offset(0f, if (pressed) 1.2f * density else 3.0f * density) },
+            radius, radius, shadow)
+
+        val top = if (pressed) Color.rgb(231, 225, 230) else Color.rgb(255, 253, 255)
+        val bottom = if (pressed) Color.rgb(207, 198, 207) else Color.rgb(229, 222, 230)
+        paint.style = Paint.Style.FILL
+        paint.shader = LinearGradient(r.left, r.top, r.left, r.bottom, top, bottom, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(r, radius, radius, paint)
+        paint.shader = null
+
+        // Fine, short fiber strokes keep the plush look subtle and inexpensive to draw.
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 0.55f * density
+        for (i in 0 until 42) {
+            val t = i / 42f
+            val x = r.left + r.width() * t
+            val y = r.top + r.height() * t
+            val alpha = if (pressed) 15 else 24
+            paint.color = Color.argb(alpha, 150, 132, 151)
+            canvas.drawLine(x, r.top + 1.5f * density, x + 1.2f * density, r.top + 3.1f * density, paint)
+            canvas.drawLine(x, r.bottom - 1.5f * density, x - 1.0f * density, r.bottom - 3.0f * density, paint)
+            canvas.drawLine(r.left + 1.5f * density, y, r.left + 3.0f * density, y + 1.0f * density, paint)
+            canvas.drawLine(r.right - 1.5f * density, y, r.right - 3.0f * density, y - 1.0f * density, paint)
+        }
+        paint.style = Paint.Style.FILL
+        paint.color = if (pressed) Color.argb(18, 255, 255, 255) else Color.argb(68, 255, 255, 255)
+        val highlight = RectF(r).apply {
+            inset(r.width() * 0.12f, r.height() * 0.12f)
+            bottom = top + r.height() * 0.28f
+        }
+        canvas.drawRoundRect(highlight, radius * 0.65f, radius * 0.65f, paint)
+
+        borderColor?.let { color ->
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 0.7f * density
+            paint.color = Color.argb(if (pressed) 35 else 55, Color.red(color), Color.green(color), Color.blue(color))
+            canvas.drawRoundRect(r, radius, radius, paint)
             paint.style = Paint.Style.FILL
         }
     }
